@@ -387,7 +387,7 @@ export default function ProductEditorModal({
       formData.append('file', file);
       formData.append('folder', 'products');
 
-      const res = await fetch('/api/v1/admin/media/upload', {
+      const res = await fetch('/api/upload', {
         method: 'POST',
         body: formData,
       });
@@ -397,7 +397,7 @@ export default function ProductEditorModal({
         throw new Error(json.error || 'Failed to upload image file');
       }
 
-      const uploadedUrl = json.data.url;
+      const uploadedUrl = json.url || json.data?.url;
       const newImg: ProductImage = {
         id: `img-${Date.now().toString(36)}`,
         src: uploadedUrl,

@@ -460,7 +460,7 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       files.forEach((file) => formData.append('files', file));
       formData.append('folder', 'products');
 
-      const res = await fetch('/api/v1/admin/media/upload', {
+      const res = await fetch('/api/upload', {
         method: 'POST',
         body: formData,
       });
@@ -471,8 +471,12 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       }
 
       const uploadedList: Array<{ url: string; name: string }> =
-        Array.isArray(json.data?.files) && json.data.files.length > 0
+        Array.isArray(json.files) && json.files.length > 0
+          ? json.files
+          : Array.isArray(json.data?.files) && json.data.files.length > 0
           ? json.data.files
+          : json.url
+          ? [{ url: json.url, name: files[0]?.name || 'Product Photo' }]
           : json.data?.url
           ? [{ url: json.data.url, name: files[0]?.name || 'Product Photo' }]
           : [];

@@ -5,6 +5,22 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['firebase-admin'],
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '**.r2.dev',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.r2.cloudflarestorage.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.gutglow.com',
+      },
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {
