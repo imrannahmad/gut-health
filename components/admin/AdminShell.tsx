@@ -16,7 +16,6 @@ import {
   Settings,
   ShieldCheck,
   LogOut,
-  ExternalLink,
   Menu,
   X,
   Loader2,
@@ -301,19 +300,8 @@ export function AdminShell({ adminSession, children }: AdminShellProps) {
             </span>
           </div>
 
-          {/* Top Right Admin Profile & Actions (Shopify Style) */}
+          {/* Top Right Admin Profile & Actions */}
           <div className="flex items-center gap-3">
-            {/* View Storefront Link */}
-            <Link
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#70675E] hover:text-[#210D15] hover:bg-[#FAF8F5] rounded-lg border border-[#E5E0D8] transition cursor-pointer"
-            >
-              <span>View Store</span>
-              <ExternalLink className="w-3 h-3 text-[#8C827A]" />
-            </Link>
-
             {/* User Profile Card & Sign Out */}
             <div className="flex items-center gap-3 pl-3 pr-2 py-1 bg-[#FAF8F5] border border-[#E5E0D8] rounded-xl shadow-2xs">
               <div className="w-8 h-8 rounded-full bg-[#210D15] border border-[#E8C5A5]/40 text-[#E8C5A5] flex items-center justify-center text-xs font-bold shrink-0 shadow-xs">
