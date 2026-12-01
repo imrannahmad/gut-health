@@ -94,7 +94,7 @@ function ClaimsFormContent() {
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
+    if (!fileList || fileList.length === 0 || !eligibilityData?.order) return;
 
     const files = Array.from(fileList);
     setUploadingImage(true);
@@ -103,9 +103,10 @@ function ClaimsFormContent() {
     try {
       const formData = new FormData();
       files.forEach((f) => formData.append('files', f));
-      formData.append('folder', 'claims');
+      formData.append('orderId', eligibilityData.order.id);
+      formData.append('customerPhone', phone.trim() || eligibilityData.order.customer.phone);
 
-      const res = await fetch('/api/v1/admin/media/upload', {
+      const res = await fetch('/api/v1/claims/upload', {
         method: 'POST',
         body: formData,
       });
@@ -414,7 +415,7 @@ function ClaimsFormContent() {
                     <input
                       type="file"
                       multiple
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
                       onChange={handleFileUpload}
                       disabled={uploadingImage}
                       className="hidden"

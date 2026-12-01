@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { isR2Configured, generateR2Key, uploadToR2, deleteFromR2 } from '@/lib/storage/r2';
+import { verifyAdminSession, hasPermission, ADMIN_COOKIE_NAME } from '@/lib/auth/rbac';
 
 // 5MB maximum file size limit per image
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -13,12 +15,43 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/avif',
 ]);
 
+async function requireAdminMediaPermission() {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+  const admin = await verifyAdminSession(sessionCookie);
+
+  if (!admin) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { success: false, error: 'Unauthorized: Active admin session required.' },
+        { status: 401 }
+      ),
+    };
+  }
+
+  if (!hasPermission(admin.role, 'products:write')) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { success: false, error: 'Forbidden: Missing media upload permissions.' },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return { ok: true as const, admin };
+}
+
 /**
  * POST /api/upload
- * Uploads one or multiple image files to Cloudflare R2 Object Storage
+ * Admin-only endpoint to upload one or multiple image files to Cloudflare R2 Object Storage
  */
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdminMediaPermission();
+    if (!auth.ok) return auth.response;
+
     // 1. Verify R2 configuration
     if (!isR2Configured()) {
       return NextResponse.json(
@@ -33,7 +66,8 @@ export async function POST(request: NextRequest) {
 
     // 2. Parse multipart form data
     const formData = await request.formData();
-    const folder = (formData.get('folder') as string) || 'products';
+    const rawFolder = (formData.get('folder') as string) || 'products';
+    const folder = rawFolder.replace(/[^a-zA-Z0-9/_-]/g, '').replace(/\.\.+/g, '') || 'products';
 
     const rawFiles = formData.getAll('files') as File[];
     const singleFile = formData.get('file') as File | null;
@@ -126,10 +160,13 @@ export async function POST(request: NextRequest) {
 
 /**
  * DELETE /api/upload
- * Deletes a file from Cloudflare R2
+ * Admin-only endpoint to delete a file from Cloudflare R2
  */
 export async function DELETE(request: NextRequest) {
   try {
+    const auth = await requireAdminMediaPermission();
+    if (!auth.ok) return auth.response;
+
     if (!isR2Configured()) {
       return NextResponse.json(
         { success: false, error: 'Cloudflare R2 is not configured.' },
