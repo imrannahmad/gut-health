@@ -1,9 +1,21 @@
-import { z } from 'zod';
+import { z, ZodError } from 'zod';
+
+export function formatValidationError(error: unknown, fallback = 'Validation failed'): string {
+  if (error instanceof ZodError) {
+    return error.issues
+      .map((issue) => {
+        const field = issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
+        return `${field}${issue.message}`;
+      })
+      .join(' | ');
+  }
+  return error instanceof Error ? error.message : fallback;
+}
 
 export const ProductPackOptionSchema = z.object({
   id: z.string().min(1, 'Pack option ID is required'),
   name: z.string().min(1, 'Pack option name is required'),
-  subtitle: z.string().min(1, 'Subtitle is required'),
+  subtitle: z.string().trim().optional().default(''),
   packQuantity: z
     .number()
     .int('Pack quantity must be an integer')
@@ -71,9 +83,9 @@ export const CreateProductSchema = z.object({
     .string()
     .min(3)
     .regex(/^[a-z0-9-]+$/, 'Slug must be lower-case alphanumeric with hyphens'),
-  tagline: z.string().min(3),
-  shortDescription: z.string().min(10),
-  fullDescription: z.string().min(20),
+  tagline: z.string().trim().optional().default(''),
+  shortDescription: z.string().trim().min(3, 'Short description must be at least 3 characters'),
+  fullDescription: z.string().trim().optional().default(''),
   category: z.object({
     id: z.string().min(1),
     name: z.string().min(1),
@@ -81,7 +93,7 @@ export const CreateProductSchema = z.object({
   }),
   status: z.enum(['draft', 'active', 'archived']).default('active'),
   isFeatured: z.boolean().default(false),
-  servingSize: z.string().min(1),
+  servingSize: z.string().trim().optional().default(''),
   baseSku: z.string().min(1, 'Base SKU is required (e.g. GG-DWF-200G)'),
   netWeightGrams: z.number().int().min(1),
   hsnCode: z.string().min(4, 'HSN Code is required for GST compliance'),

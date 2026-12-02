@@ -569,6 +569,11 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    if (shortDescription.trim().length < 3) {
+      setError('Short Description is required (at least 3 characters).');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (packOptions.length === 0) {
       setError('At least one commercial pack option is required.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -637,7 +642,7 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       safetyInformation: safetyInformation.filter((s) => s.trim().length > 0),
       seo: {
         metaTitle: `${name.trim()} | GutGlow India`,
-        metaDescription: shortDescription.slice(0, 155),
+        metaDescription: (shortDescription.trim() || name.trim()).slice(0, 155),
         keywords: ['gut health', 'wellness', 'nutraceuticals', 'ayurveda'],
       },
     };

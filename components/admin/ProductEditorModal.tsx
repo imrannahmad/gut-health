@@ -552,7 +552,7 @@ export default function ProductEditorModal({
       safetyInformation: safetyInformation.filter((s) => s.trim().length > 0),
       seo: {
         metaTitle: `${name.trim()} | GutGlow India`,
-        metaDescription: shortDescription.slice(0, 155),
+        metaDescription: (shortDescription.trim() || name.trim() || 'Comprehensive daily botanical wellness formula.').slice(0, 155),
         keywords: ['gut health', 'wellness', 'nutraceuticals', 'ayurveda'],
       },
     };
