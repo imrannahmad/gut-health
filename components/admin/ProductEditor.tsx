@@ -20,6 +20,9 @@ import {
   FileText,
   AlertTriangle,
   X,
+  ChevronLeft,
+  ChevronRight,
+  GripVertical,
 } from 'lucide-react';
 import type { FirestoreProduct, ProductPackOption, ProductImage } from '@/types/firestore/product';
 import { optimizeImagesForUpload } from '@/lib/utils/imageCompression';
@@ -45,6 +48,8 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [draggedImageIndex, setDraggedImageIndex] = useState<number | null>(null);
+  const [dragOverImageIndex, setDragOverImageIndex] = useState<number | null>(null);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
 
   // Dirty State & Discard Modal
@@ -540,7 +545,20 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       if (filtered.length > 0 && !filtered.some((img) => img.isPrimary)) {
         filtered[0].isPrimary = true;
       }
-      return filtered;
+      return filtered.map((img, i) => ({ ...img, displayOrder: i + 1 }));
+    });
+  };
+
+  const handleMoveImage = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= images.length || fromIndex === toIndex) return;
+    setImages((prev) => {
+      const updated = [...prev];
+      const [moved] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, moved);
+      return updated.map((img, i) => ({
+        ...img,
+        displayOrder: i + 1,
+      }));
     });
   };
 
@@ -706,25 +724,18 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
-      {/* SHOPIFY-STYLE STICKY UNSAVED CHANGES BAR */}
+      {/* SHOPIFY-STYLE SLIM STICKY UNSAVED CHANGES BAR */}
       {isDirty && (
-        <div className="sticky top-0 z-40 bg-[#210D15] text-[#FAF8F5] px-4 sm:px-6 py-3 rounded-lg shadow-xl flex items-center justify-between animate-in slide-in-from-top-2 duration-200 border border-[#3D1A27]">
-          <div className="flex items-center gap-2.5 text-xs">
-            <span className="p-1 bg-[#FDE047] text-[#854D0E] rounded-full">
-              <AlertTriangle className="w-3.5 h-3.5" />
-            </span>
-            <div>
-              <span className="font-semibold text-[#FAF8F5]">Unsaved changes</span>
-              <span className="hidden sm:inline text-[#D5CCC1] ml-2 text-[11px]">
-                You have unsaved edits on this formulation.
-              </span>
-            </div>
+        <div className="sticky top-2 z-40 max-w-3xl mx-auto bg-[#210D15]/95 backdrop-blur-md text-[#FAF8F5] px-3.5 py-1.5 rounded-full shadow-lg flex items-center justify-between gap-4 animate-in slide-in-from-top-2 duration-150 border border-[#3D1A27]">
+          <div className="flex items-center gap-2 text-[11px] pl-1">
+            <span className="w-2 h-2 rounded-full bg-[#FBBF24] shrink-0 animate-pulse" />
+            <span className="font-medium text-[#FAF8F5]">Unsaved changes</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowDiscardModal(true)}
-              className="px-3 py-1.5 text-xs font-medium text-[#FAF8F5] hover:bg-[#3D1A27] rounded transition"
+              className="px-2.5 py-1 text-[11px] font-medium text-[#DDD6CF] hover:text-[#FFFFFF] hover:bg-[#3D1A27] rounded-full transition cursor-pointer"
             >
               Discard
             </button>
@@ -732,7 +743,7 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
               type="button"
               onClick={() => handleSave(false)}
               disabled={isSaving}
-              className="px-4 py-1.5 bg-[#FAF8F5] text-[#210D15] font-semibold text-xs rounded hover:bg-[#FFFFFF] transition shadow-xs disabled:opacity-50"
+              className="px-3.5 py-1 bg-[#FAF8F5] text-[#210D15] font-semibold text-[11px] rounded-full hover:bg-[#FFFFFF] transition shadow-2xs disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? 'Saving...' : 'Save'}
             </button>
@@ -741,23 +752,23 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       )}
 
       {/* TOP NAVIGATION & ACTION BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[#ECE6DE]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#ECE6DE]">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={handleBackWithGuard}
-            className="p-2 border border-[#D5CCC1] rounded-md text-[#554E46] hover:bg-[#FFFFFF] hover:text-[#210D15] transition"
+            className="p-2 bg-[#FFFFFF] border border-[#E5E0D8] rounded-lg text-[#554E46] hover:bg-[#FAF8F5] hover:text-[#210D15] transition shadow-2xs cursor-pointer"
             title="Back to Product Catalog"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-serif text-[#210D15] font-bold tracking-tight">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-serif text-[#210D15] font-bold tracking-tight">
                 {isEditMode ? name || 'Edit Product' : 'Add New Product'}
               </h1>
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-medium capitalize ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
                   status === 'active'
                     ? 'bg-[#DCFCE7] text-[#166534]'
                     : status === 'draft'
@@ -768,34 +779,38 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
                 {status}
               </span>
             </div>
-            <p className="text-xs text-[#70675E] mt-0.5">
+            <p className="text-[11px] text-[#70675E] mt-0.5">
               {isEditMode
-                ? `SKU: ${baseSku} • Slug: /${slug}`
-                : 'Configure formulation specifications, commercial packs, and statutory taxation.'}
+                ? `SKU: ${baseSku} • /${slug}`
+                : 'Configure formulation specs, packs, and GST metadata.'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-end sm:self-auto">
           <button
             type="button"
             onClick={handleBackWithGuard}
-            className="px-4 py-2 border border-[#D5CCC1] text-[#554E46] text-xs font-medium rounded-md hover:bg-[#FFFFFF] transition"
+            className="px-3.5 py-1.5 bg-[#FFFFFF] border border-[#D5CCC1] text-[#554E46] text-xs font-medium rounded-lg hover:bg-[#FAF8F5] hover:text-[#210D15] transition shadow-2xs cursor-pointer"
           >
-            Cancel
+            {isDirty ? 'Discard' : 'Cancel'}
           </button>
           <button
             type="button"
             onClick={() => handleSave(false)}
-            disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#210D15] text-[#FAF8F5] text-xs font-medium rounded-md hover:bg-[#3D1A27] transition shadow-xs disabled:opacity-50"
+            disabled={isSaving || (isEditMode && !isDirty)}
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg transition shadow-xs cursor-pointer ${
+              isEditMode && !isDirty
+                ? 'bg-[#E5E0D8] text-[#8C827A] cursor-not-allowed shadow-none'
+                : 'bg-[#210D15] text-[#FAF8F5] hover:bg-[#321721]'
+            } disabled:opacity-60`}
           >
             {isSaving ? (
               <span>Saving...</span>
             ) : (
               <>
-                <Check className="w-3.5 h-3.5" />
-                <span>{isEditMode ? 'Save Changes' : 'Create & Publish'}</span>
+                <Check className="w-3.5 h-3.5 text-[#E8C5A5]" />
+                <span>{isEditMode ? 'Save' : 'Create & Publish'}</span>
               </>
             )}
           </button>
@@ -992,72 +1007,128 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {images.map((img, idx) => (
-                  <div
-                    key={img.id || idx}
-                    className={`p-3 bg-[#FAF8F5] border rounded-lg space-y-2 relative ${
-                      img.isPrimary ? 'border-[#210D15] ring-1 ring-[#210D15]' : 'border-[#ECE6DE]'
-                    }`}
-                  >
-                    <div className="w-full h-36 bg-[#FFFFFF] rounded border border-[#ECE6DE] overflow-hidden flex items-center justify-center relative">
-                      {img.src ? (
-                        <img src={img.src} alt={img.alt} className="w-full h-full object-cover" />
-                      ) : (
-                        <ImageIcon className="w-8 h-8 text-[#C5BDB5]" />
-                      )}
-                      {img.isPrimary && (
-                        <span className="absolute top-2 left-2 bg-[#210D15] text-[#FAF8F5] text-[9px] font-bold px-2 py-0.5 rounded shadow">
-                          PRIMARY
+              <div className="space-y-2.5">
+                <p className="text-[11px] text-[#70675E]">
+                  Tip: Drag cards or use the <span className="font-semibold text-[#210D15]">← / →</span> buttons to change storefront gallery order (#1 appears first).
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {images.map((img, idx) => (
+                    <div
+                      key={img.id || idx}
+                      draggable
+                      onDragStart={() => setDraggedImageIndex(idx)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverImageIndex !== idx) setDragOverImageIndex(idx);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedImageIndex !== null && draggedImageIndex !== idx) {
+                          handleMoveImage(draggedImageIndex, idx);
+                        }
+                        setDraggedImageIndex(null);
+                        setDragOverImageIndex(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedImageIndex(null);
+                        setDragOverImageIndex(null);
+                      }}
+                      className={`p-3 bg-[#FAF8F5] border rounded-lg space-y-2 relative transition-all cursor-grab active:cursor-grabbing ${
+                        dragOverImageIndex === idx && draggedImageIndex !== idx
+                          ? 'border-[#210D15] ring-2 ring-[#8BC5FF] scale-[1.01]'
+                          : img.isPrimary
+                          ? 'border-[#210D15] ring-1 ring-[#210D15]'
+                          : 'border-[#ECE6DE]'
+                      } ${draggedImageIndex === idx ? 'opacity-50' : ''}`}
+                    >
+                      <div className="w-full h-36 bg-[#FFFFFF] rounded border border-[#ECE6DE] overflow-hidden flex items-center justify-center relative">
+                        {img.src ? (
+                          <img src={img.src} alt={img.alt} className="w-full h-full object-cover pointer-events-none" />
+                        ) : (
+                          <ImageIcon className="w-8 h-8 text-[#C5BDB5]" />
+                        )}
+                        {img.isPrimary && (
+                          <span className="absolute top-2 left-2 bg-[#210D15] text-[#FAF8F5] text-[9px] font-bold px-2 py-0.5 rounded shadow">
+                            PRIMARY
+                          </span>
+                        )}
+                        <span className="absolute top-2 right-2 bg-[#FFFFFF]/90 text-[#210D15] p-1 rounded shadow-xs border border-[#E5E0D8]" title="Drag to reorder">
+                          <GripVertical className="w-3 h-3" />
                         </span>
-                      )}
-                      <span className="absolute bottom-2 right-2 bg-black/60 backdrop-blur-xs text-white text-[9px] px-1.5 py-0.5 rounded">
-                        #{idx + 1}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1 text-xs">
-                      <label className="text-[10px] text-[#70675E] font-medium block">
-                        Image Label
-                      </label>
-                      <input
-                        type="text"
-                        value={img.label}
-                        onChange={(e) => {
-                          const copy = [...images];
-                          copy[idx].label = e.target.value;
-                          setImages(copy);
-                        }}
-                        placeholder="e.g. Front View, Packaging, Ritual"
-                        className="w-full px-2.5 py-1.5 bg-[#FFFFFF] border border-[#D5CCC1] rounded text-xs text-[#2D2A26] focus:outline-none focus:ring-1 focus:ring-[#210D15]"
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-[#ECE6DE]/80">
-                      {!img.isPrimary ? (
-                        <button
-                          type="button"
-                          onClick={() => handleSetPrimaryImage(idx)}
-                          className="text-[10px] font-semibold text-[#210D15] hover:underline"
-                        >
-                          Set as Primary
-                        </button>
-                      ) : (
-                        <span className="text-[10px] text-[#15803D] font-bold flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Main Store Thumbnail
+                        <span className="absolute bottom-2 right-2 bg-black/65 backdrop-blur-xs text-white text-[9px] font-mono px-1.5 py-0.5 rounded">
+                          #{idx + 1}
                         </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(idx)}
-                        className="text-[#991B1B] hover:text-[#DC2626] p-1 rounded hover:bg-[#FEE2E2]/50 transition"
-                        title="Delete Image"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </div>
+
+                      <div className="space-y-1 text-xs">
+                        <label className="text-[10px] text-[#70675E] font-medium block">
+                          Image Label
+                        </label>
+                        <input
+                          type="text"
+                          value={img.label}
+                          onChange={(e) => {
+                            const copy = [...images];
+                            copy[idx].label = e.target.value;
+                            setImages(copy);
+                          }}
+                          placeholder="e.g. Front View, Packaging, Ritual"
+                          className="w-full px-2.5 py-1.5 bg-[#FFFFFF] border border-[#D5CCC1] rounded text-xs text-[#2D2A26] focus:outline-none focus:ring-1 focus:ring-[#210D15]"
+                        />
+                      </div>
+
+                      {/* Order & Action Controls */}
+                      <div className="flex items-center justify-between pt-1.5 border-t border-[#ECE6DE]/80 gap-2">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveImage(idx, idx - 1)}
+                            className="p-1 rounded border border-[#D5CCC1] bg-[#FFFFFF] text-[#210D15] hover:bg-[#EBE4DC] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                            title="Move earlier"
+                            aria-label="Move image left"
+                          >
+                            <ChevronLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === images.length - 1}
+                            onClick={() => handleMoveImage(idx, idx + 1)}
+                            className="p-1 rounded border border-[#D5CCC1] bg-[#FFFFFF] text-[#210D15] hover:bg-[#EBE4DC] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+                            title="Move later"
+                            aria-label="Move image right"
+                          >
+                            <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 ml-auto">
+                          {!img.isPrimary ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrimaryImage(idx)}
+                              className="text-[10px] font-semibold text-[#210D15] hover:underline cursor-pointer"
+                            >
+                              Set Primary
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-[#15803D] font-bold flex items-center gap-0.5">
+                              <Check className="w-3 h-3" /> Main
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="text-[#991B1B] hover:text-[#DC2626] p-1 rounded hover:bg-[#FEE2E2]/50 transition cursor-pointer"
+                            title="Delete Image"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>

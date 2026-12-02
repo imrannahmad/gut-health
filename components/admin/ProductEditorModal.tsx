@@ -16,6 +16,8 @@ import {
   FileText,
   Layers,
   Info,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import type { FirestoreProduct, ProductPackOption, ProductImage } from '@/types/firestore/product';
 import { optimizeImageForUpload } from '@/lib/utils/imageCompression';
@@ -459,7 +461,17 @@ export default function ProductEditorModal({
     if (!filtered.some((img) => img.isPrimary)) {
       filtered[0].isPrimary = true;
     }
-    setImages(filtered);
+    setImages(filtered.map((img, i) => ({ ...img, displayOrder: i + 1 })));
+  };
+
+  const handleMoveImage = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= images.length || fromIndex === toIndex) return;
+    setImages((prev) => {
+      const updated = [...prev];
+      const [moved] = updated.splice(fromIndex, 1);
+      updated.splice(toIndex, 0, moved);
+      return updated.map((img, i) => ({ ...img, displayOrder: i + 1 }));
+    });
   };
 
   // Highlights helpers
@@ -1136,28 +1148,51 @@ export default function ProductEditorModal({
                       />
                     </div>
 
-                    <div className="flex items-center justify-between pt-1">
-                      {!img.isPrimary ? (
+                    <div className="flex items-center justify-between pt-1 border-t border-[#ECE6DE]/80 gap-2">
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => handleSetPrimaryImage(idx)}
-                          className="text-[10px] font-semibold text-[#210D15] hover:underline"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveImage(idx, idx - 1)}
+                          className="p-1 rounded border border-[#D5CCC1] bg-[#FFFFFF] text-[#210D15] hover:bg-[#EBE4DC] disabled:opacity-35 disabled:cursor-not-allowed transition"
+                          title="Move earlier"
                         >
-                          Set as Primary
+                          <ChevronLeft className="w-3 h-3" />
                         </button>
-                      ) : (
-                        <span className="text-[10px] text-[#15803D] font-bold flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Main Store Thumbnail
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(idx)}
-                        className="text-[#991B1B] hover:text-[#DC2626] p-1"
-                        title="Delete Image"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          disabled={idx === images.length - 1}
+                          onClick={() => handleMoveImage(idx, idx + 1)}
+                          className="p-1 rounded border border-[#D5CCC1] bg-[#FFFFFF] text-[#210D15] hover:bg-[#EBE4DC] disabled:opacity-35 disabled:cursor-not-allowed transition"
+                          title="Move later"
+                        >
+                          <ChevronRight className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2 ml-auto">
+                        {!img.isPrimary ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSetPrimaryImage(idx)}
+                            className="text-[10px] font-semibold text-[#210D15] hover:underline"
+                          >
+                            Set Primary
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-[#15803D] font-bold flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Main
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(idx)}
+                          className="text-[#991B1B] hover:text-[#DC2626] p-1"
+                          title="Delete Image"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

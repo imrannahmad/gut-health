@@ -52,9 +52,18 @@ export function mapApiProductToStorefront(raw: any): StorefrontProduct {
         })
     : [];
 
+  const rawImages = Array.isArray(raw?.images) ? [...raw.images] : [];
+  // Keep user displayOrder / array sequence, ensuring any explicitly flagged primary image leads
+  rawImages.sort((a: any, b: any) => {
+    const aPrimary = a?.isPrimary ? 0 : 1;
+    const bPrimary = b?.isPrimary ? 0 : 1;
+    if (aPrimary !== bPrimary) return aPrimary - bPrimary;
+    return (Number(a?.displayOrder) || 0) - (Number(b?.displayOrder) || 0);
+  });
+
   const images: StorefrontImage[] =
-    Array.isArray(raw?.images) && raw.images.length > 0
-      ? raw.images.map((img: any, idx: number) => ({
+    rawImages.length > 0
+      ? rawImages.map((img: any, idx: number) => ({
           src: typeof img === 'string' ? img : img?.src || '/images/product-jar-front.jpg',
           alt: img?.alt || raw?.name || 'GutGlow Product',
           label: img?.label || `View ${idx + 1}`,
