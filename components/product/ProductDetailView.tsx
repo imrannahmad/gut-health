@@ -22,9 +22,11 @@ import { useCart } from '@/lib/cart-context';
 import { formatPrice } from '@/lib/utils';
 import { PincodeChecker } from '@/components/ui/PincodeChecker';
 import { Accordion } from '@/components/ui/Accordion';
+import { ProductCatalogCard } from '@/components/product/ProductCatalogCard';
 import {
   getDefaultPack,
   mapApiProductToStorefront,
+  selectFeaturedProduct,
   type StorefrontProduct,
 } from '@/lib/utils/storefrontProduct';
 import type { PackOption } from '@/types/product';
@@ -62,6 +64,8 @@ export function ProductDetailView({
   const [loading, setLoading] = useState(!initialProduct);
   const [notFound, setNotFound] = useState(false);
   const [isDraft, setIsDraft] = useState(false);
+  const [relatedProducts, setRelatedProducts] = useState<StorefrontProduct[]>([]);
+  const [featuredId, setFeaturedId] = useState<string | null>(null);
   const [inventoryStatus, setInventoryStatus] = useState<{
     isInStock: boolean;
     quantityAvailable: number;
@@ -115,6 +119,37 @@ export function ProductDetailView({
     }
 
     fetchLiveProduct();
+
+    async function fetchRelatedProducts() {
+      try {
+        const res = await fetch('/api/v1/products?limit=12');
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json.success || !Array.isArray(json.data) || !isMounted) return;
+
+        const all: StorefrontProduct[] = json.data.map(mapApiProductToStorefront);
+        const featured = selectFeaturedProduct(all);
+        if (featured) setFeaturedId(featured.id);
+
+        const currentProd = all.find((p) => p.slug === slug);
+        const currentCategory = currentProd?.category || productData.category;
+
+        const others = all.filter((p) => p.slug !== slug);
+        // Prioritize same category first, then flagship / remaining products
+        others.sort((a, b) => {
+          const aSameCat = a.category === currentCategory ? 0 : 1;
+          const bSameCat = b.category === currentCategory ? 0 : 1;
+          if (aSameCat !== bSameCat) return aSameCat - bSameCat;
+          return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
+        });
+
+        setRelatedProducts(others.slice(0, 4));
+      } catch (err) {
+        console.info('[ProductDetailView] Error fetching related products:', err);
+      }
+    }
+
+    fetchRelatedProducts();
     return () => {
       isMounted = false;
     };
@@ -626,6 +661,50 @@ export function ProductDetailView({
               </div>
             </div>
           </div>
+
+          {/* Related Formulations / You May Also Like */}
+          {relatedProducts.length > 0 && (
+            <section className="mt-16 sm:mt-24 pt-12 sm:pt-16 border-t border-[#ECE6DE] space-y-6 sm:space-y-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#70675E] block mb-1.5">
+                    DISCOVER MORE
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#111111] tracking-tight">
+                    You May Also Like.
+                  </h2>
+                </div>
+
+                <Link
+                  href="/product"
+                  className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-semibold text-[#111111] hover:text-[#54232F] transition-colors group self-start sm:self-auto"
+                >
+                  <span>Explore All Formulations</span>
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </div>
+
+              <div
+                className={`grid gap-3 sm:gap-6 ${
+                  relatedProducts.length === 1
+                    ? 'grid-cols-2 lg:grid-cols-4'
+                    : relatedProducts.length === 2
+                    ? 'grid-cols-2 lg:grid-cols-4'
+                    : relatedProducts.length === 3
+                    ? 'grid-cols-2 lg:grid-cols-3'
+                    : 'grid-cols-2 lg:grid-cols-4'
+                }`}
+              >
+                {relatedProducts.map((item) => (
+                  <ProductCatalogCard
+                    key={item.id}
+                    product={item}
+                    isFeaturedFlagship={featuredId === item.id}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Sticky Mobile Add to Cart Bar */}
