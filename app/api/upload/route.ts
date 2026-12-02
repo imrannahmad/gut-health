@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { isR2Configured, generateR2Key, uploadToR2, deleteFromR2 } from '@/lib/storage/r2';
+import { isR2Configured, generateR2Key, normalizeR2Folder, uploadToR2, deleteFromR2 } from '@/lib/storage/r2';
 import { verifyAdminSession, hasPermission, ADMIN_COOKIE_NAME } from '@/lib/auth/rbac';
 
 // 5MB maximum file size limit per image
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
     // 2. Parse multipart form data
     const formData = await request.formData();
     const rawFolder = (formData.get('folder') as string) || 'products';
-    const folder = rawFolder.replace(/[^a-zA-Z0-9/_-]/g, '').replace(/\.\.+/g, '') || 'products';
+    const folder = normalizeR2Folder(rawFolder);
 
     const rawFiles = formData.getAll('files') as File[];
     const singleFile = formData.get('file') as File | null;

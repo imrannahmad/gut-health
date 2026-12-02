@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Plus,
@@ -18,6 +18,7 @@ import {
   Info,
 } from 'lucide-react';
 import type { FirestoreProduct, ProductPackOption, ProductImage } from '@/types/firestore/product';
+import { optimizeImageForUpload } from '@/lib/utils/imageCompression';
 
 interface CategoryOption {
   id: string;
@@ -46,6 +47,22 @@ export default function ProductEditorModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const unsavedUploadedUrlsRef = useRef<Set<string>>(new Set());
+
+  const deleteOrphanedR2Url = (url: string) => {
+    if (!url || !url.startsWith('http')) return;
+    fetch(`/api/upload?url=${encodeURIComponent(url)}`, { method: 'DELETE' }).catch((err) => {
+      console.warn('[ProductEditorModal] Orphan cleanup notice:', err);
+    });
+  };
+
+  const handleCloseWithCleanup = () => {
+    if (unsavedUploadedUrlsRef.current.size > 0) {
+      unsavedUploadedUrlsRef.current.forEach((url) => deleteOrphanedR2Url(url));
+      unsavedUploadedUrlsRef.current.clear();
+    }
+    onClose();
+  };
 
   // Form State
   const [name, setName] = useState('');
@@ -383,8 +400,9 @@ export default function ProductEditorModal({
     setUploadingImage(true);
     setError(null);
     try {
+      const optimizedFile = await optimizeImageForUpload(file);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', optimizedFile);
       formData.append('folder', 'products');
 
       const res = await fetch('/api/upload', {
@@ -398,11 +416,14 @@ export default function ProductEditorModal({
       }
 
       const uploadedUrl = json.url || json.data?.url;
+      if (uploadedUrl) {
+        unsavedUploadedUrlsRef.current.add(uploadedUrl);
+      }
       const newImg: ProductImage = {
         id: `img-${Date.now().toString(36)}`,
         src: uploadedUrl,
-        alt: file.name.split('.')[0] || name,
-        label: file.name,
+        alt: optimizedFile.name.split('.')[0] || name,
+        label: optimizedFile.name,
         isPrimary: images.length === 0,
         displayOrder: images.length + 1,
       };
@@ -428,6 +449,11 @@ export default function ProductEditorModal({
     if (images.length <= 1) {
       alert('Product must have at least 1 image.');
       return;
+    }
+    const removed = images[index];
+    if (removed?.src && unsavedUploadedUrlsRef.current.has(removed.src)) {
+      deleteOrphanedR2Url(removed.src);
+      unsavedUploadedUrlsRef.current.delete(removed.src);
     }
     const filtered = images.filter((_, i) => i !== index);
     if (!filtered.some((img) => img.isPrimary)) {
@@ -553,6 +579,7 @@ export default function ProductEditorModal({
         throw new Error(json.error || 'Failed to save product');
       }
 
+      unsavedUploadedUrlsRef.current.clear();
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -583,7 +610,7 @@ export default function ProductEditorModal({
             </p>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleCloseWithCleanup}
             disabled={isSubmitting}
             className="p-1.5 rounded-md text-[#70675E] hover:text-[#210D15] hover:bg-[#EBE4DC] transition"
           >
@@ -1238,7 +1265,7 @@ export default function ProductEditorModal({
           <div className="pt-4 border-t border-[#ECE6DE] flex items-center justify-between">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseWithCleanup}
               disabled={isSubmitting}
               className="px-4 py-2 border border-[#D5CCC1] text-[#554E46] text-xs font-medium rounded-md hover:bg-[#FAF8F5] transition"
             >

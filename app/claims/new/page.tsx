@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { EligibilityResult } from '@/lib/services/claimService';
 import type { ReturnReason } from '@/types/firestore/store';
+import { optimizeImagesForUpload } from '@/lib/utils/imageCompression';
 
 function ClaimsFormContent() {
   const searchParams = useSearchParams();
@@ -101,8 +102,12 @@ function ClaimsFormContent() {
     setSubmitError(null);
 
     try {
+      const optimizedFiles = await optimizeImagesForUpload(files, {
+        maxDimension: 1600,
+        quality: 0.82,
+      });
       const formData = new FormData();
-      files.forEach((f) => formData.append('files', f));
+      optimizedFiles.forEach((f) => formData.append('files', f));
       formData.append('orderId', eligibilityData.order.id);
       formData.append('customerPhone', phone.trim() || eligibilityData.order.customer.phone);
 

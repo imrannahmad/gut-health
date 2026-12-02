@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import type { FirestoreProduct, ProductPackOption, ProductImage } from '@/types/firestore/product';
+import { optimizeImagesForUpload } from '@/lib/utils/imageCompression';
 
 interface CategoryOption {
   id: string;
@@ -50,6 +51,15 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
   const [isDirty, setIsDirty] = useState(false);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const initialSnapshotRef = useRef<string>('');
+  // Tracks images uploaded during this editing session that have not yet been committed to Firestore
+  const unsavedUploadedUrlsRef = useRef<Set<string>>(new Set());
+
+  const deleteOrphanedR2Url = useCallback((url: string) => {
+    if (!url || !url.startsWith('http')) return;
+    fetch(`/api/upload?url=${encodeURIComponent(url)}`, { method: 'DELETE' }).catch((err) => {
+      console.warn('[ProductEditor] Orphan cleanup notice:', err);
+    });
+  }, []);
 
   // Form State
   const [name, setName] = useState('');
@@ -354,8 +364,12 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
     }
   };
 
-  // Discard all changes
+  // Discard all changes (also cleans up any uncommitted session uploads from R2)
   const handleConfirmDiscard = () => {
+    if (unsavedUploadedUrlsRef.current.size > 0) {
+      unsavedUploadedUrlsRef.current.forEach((url) => deleteOrphanedR2Url(url));
+      unsavedUploadedUrlsRef.current.clear();
+    }
     setShowDiscardModal(false);
     setIsDirty(false);
     router.push('/admin/products');
@@ -456,8 +470,9 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
     setError(null);
 
     try {
+      const optimizedFiles = await optimizeImagesForUpload(files);
       const formData = new FormData();
-      files.forEach((file) => formData.append('files', file));
+      optimizedFiles.forEach((file) => formData.append('files', file));
       formData.append('folder', 'products');
 
       const res = await fetch('/api/upload', {
@@ -480,6 +495,10 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
           : json.data?.url
           ? [{ url: json.data.url, name: files[0]?.name || 'Product Photo' }]
           : [];
+
+      uploadedList.forEach((item) => {
+        if (item.url) unsavedUploadedUrlsRef.current.add(item.url);
+      });
 
       setImages((prev) => {
         const newImages: ProductImage[] = uploadedList.map((item, idx) => ({
@@ -510,6 +529,12 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
   };
 
   const handleRemoveImage = (index: number) => {
+    const removedImage = images[index];
+    if (removedImage?.src && unsavedUploadedUrlsRef.current.has(removedImage.src)) {
+      deleteOrphanedR2Url(removedImage.src);
+      unsavedUploadedUrlsRef.current.delete(removedImage.src);
+    }
+
     setImages((prev) => {
       const filtered = prev.filter((_, i) => i !== index);
       if (filtered.length > 0 && !filtered.some((img) => img.isPrimary)) {
@@ -638,6 +663,9 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Failed to save product');
       }
+
+      // Committed in Firestore: clear unsaved tracker (removed saved R2 images were cleaned up by productService.updateProduct)
+      unsavedUploadedUrlsRef.current.clear();
 
       // Reset dirty state to current state
       initialSnapshotRef.current = computeStateSnapshot();

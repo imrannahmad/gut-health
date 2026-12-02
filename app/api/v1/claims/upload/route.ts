@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import { CheckClaimEligibilitySchema } from '@/lib/validations/claimSchema';
 import { claimService } from '@/lib/services/claimService';
 import { isR2Configured, generateR2Key, uploadToR2 } from '@/lib/storage/r2';
-import { adminStorage } from '@/lib/firebase/admin';
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB per photo
 const MAX_FILES_PER_UPLOAD = 5;
@@ -12,11 +10,21 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'im
 
 /**
  * POST /api/v1/claims/upload
- * Customer-facing damage claim evidence upload.
+ * Customer-facing damage claim evidence upload (exclusively stored in Cloudflare R2).
  * Protected by live order + phone + 48-hour delivery eligibility verification.
  */
 export async function POST(request: NextRequest) {
   try {
+    if (!isR2Configured()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Cloudflare R2 storage is not configured. Unable to upload claim evidence.',
+        },
+        { status: 503 }
+      );
+    }
+
     const formData = await request.formData();
     const orderId = String(formData.get('orderId') || '').trim();
     const rawPhone = String(formData.get('customerPhone') || '').replace(/\D/g, '').slice(-10);
@@ -71,7 +79,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const useR2 = isR2Configured();
     const folder = `claims/${eligibility.order.id}`;
     const uploadedResults: Array<{
       url: string;
@@ -105,37 +112,16 @@ export async function POST(request: NextRequest) {
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      if (useR2) {
-        const key = generateR2Key(file.name, folder);
-        const { url } = await uploadToR2(buffer, key, file.type);
-        uploadedResults.push({
-          url,
-          key,
-          name: file.name,
-          size: file.size,
-          contentType: file.type,
-        });
-      } else {
-        const ext = file.name.split('.').pop()?.toLowerCase() || 'webp';
-        const suffix = crypto.randomBytes(6).toString('hex');
-        const destinationPath = `${folder}/${Date.now()}-${suffix}.${ext}`;
-        const bucket = adminStorage.bucket();
-        const fileRef = bucket.file(destinationPath);
-        await fileRef.save(buffer, { metadata: { contentType: file.type } });
-        let url = `https://storage.googleapis.com/${bucket.name}/${destinationPath}`;
-        try {
-          await fileRef.makePublic();
-        } catch {
-          // Uniform bucket-level access fallback
-        }
-        uploadedResults.push({
-          url,
-          key: destinationPath,
-          name: file.name,
-          size: file.size,
-          contentType: file.type,
-        });
-      }
+      const key = generateR2Key(file.name, folder);
+      const { url } = await uploadToR2(buffer, key, file.type);
+
+      uploadedResults.push({
+        url,
+        key,
+        name: file.name,
+        size: file.size,
+        contentType: file.type,
+      });
     }
 
     return NextResponse.json(

@@ -1,6 +1,7 @@
 import { productRepository } from '@/lib/repositories/productRepository';
 import { categoryRepository } from '@/lib/repositories/categoryRepository';
 import { adminDb } from '@/lib/firebase/admin';
+import { deleteR2UrlsBestEffort } from '@/lib/storage/r2';
 import {
   CreateProductSchema,
   UpdateProductSchema,
@@ -8,6 +9,13 @@ import {
   type UpdateProductInput,
 } from '@/lib/validations/productSchema';
 import type { FirestoreProduct, ProductPackOption } from '@/types/firestore/product';
+
+function extractProductImageUrls(product?: Partial<FirestoreProduct> | null): string[] {
+  if (!product || !Array.isArray(product.images)) return [];
+  return product.images
+    .map((img: any) => (typeof img === 'string' ? img : img?.src))
+    .filter((src): src is string => typeof src === 'string' && src.length > 0);
+}
 
 export interface EnrichedProduct extends FirestoreProduct {
   inventoryStatus?: {
@@ -131,10 +139,20 @@ export class ProductService {
     }
 
     await productRepository.update(id, validated as any);
+
+    // Zero-Orphan R2 Cleanup: remove any old R2 images no longer referenced on this product
+    if (Array.isArray(validated.images)) {
+      const prevUrls = extractProductImageUrls(existing);
+      const nextUrlSet = new Set(extractProductImageUrls(validated as Partial<FirestoreProduct>));
+      const removedUrls = prevUrls.filter((url) => !nextUrlSet.has(url));
+      if (removedUrls.length > 0) {
+        await deleteR2UrlsBestEffort(removedUrls);
+      }
+    }
   }
 
   /**
-   * Permanently delete a product document
+   * Permanently delete a product document and cascade-delete its R2 media assets
    */
   async deleteProduct(id: string): Promise<void> {
     const existing = await productRepository.findById(id);
@@ -142,11 +160,18 @@ export class ProductService {
       throw new Error(`Product with ID "${id}" not found.`);
     }
 
+    const imageUrls = extractProductImageUrls(existing);
+
     if (existing.category?.id) {
       await categoryRepository.updateProductCount(existing.category.id, -1).catch(() => {});
     }
 
     await productRepository.delete(id);
+
+    // Cascade delete all R2 assets belonging to this product
+    if (imageUrls.length > 0) {
+      await deleteR2UrlsBestEffort(imageUrls);
+    }
   }
 
   /**
