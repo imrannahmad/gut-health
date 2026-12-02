@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { CartProvider } from "@/lib/cart-context";
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -29,7 +29,9 @@ function NavigationScrollReset() {
 export function ClientProviders({ children }: { children: React.ReactNode }) {
   return (
     <CartProvider>
-      <NavigationScrollReset />
+      <Suspense fallback={null}>
+        <NavigationScrollReset />
+      </Suspense>
       {children}
       <CartDrawer />
     </CartProvider>
