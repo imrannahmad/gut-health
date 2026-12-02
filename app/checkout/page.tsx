@@ -410,7 +410,7 @@ export default function CheckoutPage() {
 
                   <div className="divide-y divide-[#E5E5E5] border-y border-[#E5E5E5] py-2 max-h-56 overflow-y-auto">
                     {items.map((item) => (
-                      <div key={item.packOption.id} className="py-2.5 flex justify-between text-xs">
+                      <div key={`${item.productId}-${item.packOption.id}`} className="py-2.5 flex justify-between text-xs">
                         <div>
                           <p className="font-semibold text-[#111111]">{item.productName}</p>
                           <p className="text-[11px] text-[#666666]">{item.packOption.name} × {item.quantity}</p>

@@ -1521,7 +1521,7 @@ export default function ProductEditor({ productId }: ProductEditorProps) {
                 Preview how this product appears to customers on the production store.
               </p>
               <Link
-                href="/product"
+                href={slug ? `/product/${slug}` : '/product'}
                 target="_blank"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FFFFFF] border border-[#D5CCC1] text-[#210D15] text-xs font-medium rounded hover:bg-[#F5F2EB] transition mt-1"
               >

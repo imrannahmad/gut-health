@@ -92,7 +92,7 @@ export function CartDrawer() {
                 ) : (
                   <div className="space-y-6">
                     {items.map((item) => (
-                      <div key={item.packOption.id} className="pt-4 first:pt-0 flex gap-4">
+                      <div key={`${item.productId}-${item.packOption.id}`} className="pt-4 first:pt-0 flex gap-4">
                         <div className="relative w-20 h-24 bg-[#F5F5F5] rounded-xl overflow-hidden shrink-0 border border-[#E5E5E5]">
                           <Image
                             src={item.image}
@@ -110,7 +110,7 @@ export function CartDrawer() {
                                 {item.productName}
                               </h4>
                               <button
-                                onClick={() => removeItem(item.packOption.id)}
+                                onClick={() => removeItem(item.packOption.id, item.productId)}
                                 className="text-[#666666] hover:text-[#111111] p-1"
                                 aria-label="Remove item"
                               >
@@ -129,7 +129,8 @@ export function CartDrawer() {
                                 onClick={() =>
                                   updateQuantity(
                                     item.packOption.id,
-                                    item.quantity - 1
+                                    item.quantity - 1,
+                                    item.productId
                                   )
                                 }
                                 className="p-1 text-[#666666] hover:text-[#111111]"
@@ -145,7 +146,8 @@ export function CartDrawer() {
                                 onClick={() =>
                                   updateQuantity(
                                     item.packOption.id,
-                                    item.quantity + 1
+                                    item.quantity + 1,
+                                    item.productId
                                   )
                                 }
                                 className="p-1 text-[#666666] hover:text-[#111111]"

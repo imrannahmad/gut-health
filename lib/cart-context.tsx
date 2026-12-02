@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
-import { CartItem, CartContextType } from "@/types/cart";
+import { CartItem, CartContextType, CartProductMeta } from "@/types/cart";
 import { PackOption } from "@/types/product";
 import { PRODUCT_CONFIG } from "./product-config";
 import { auth } from "@/lib/firebase/client";
@@ -12,10 +12,13 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 const STORAGE_KEY = "gutglow_cart_v1";
 
 function mapFirestoreCartItemToClient(item: any): CartItem {
-  // Find matching pack configuration in PRODUCT_CONFIG if available
-  const existingPack = PRODUCT_CONFIG.packOptions.find(
-    (p) => p.id === item.packOptionId || p.id === `pack-${item.packOptionId}`
-  );
+  // Find matching pack configuration in PRODUCT_CONFIG only for the flagship product
+  const existingPack =
+    item.productId === PRODUCT_CONFIG.id
+      ? PRODUCT_CONFIG.packOptions.find(
+          (p) => p.id === item.packOptionId || p.id === `pack-${item.packOptionId}`
+        )
+      : undefined;
 
   const packOption: PackOption = existingPack || {
     id: item.packOptionId,
@@ -183,10 +186,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items, isHydrated]);
 
-  const addItem = (packOption: PackOption, quantity: number = 1) => {
+  const addItem = (
+    packOption: PackOption,
+    quantity: number = 1,
+    productMeta?: CartProductMeta
+  ) => {
+    const targetProductId = productMeta?.productId || PRODUCT_CONFIG.id;
+    const targetProductName = productMeta?.productName || PRODUCT_CONFIG.name;
+    const targetImage =
+      productMeta?.image || PRODUCT_CONFIG.images[0]?.src || "/images/product-jar-hero.jpg";
+
     setItems((prevItems) => {
       const existingIndex = prevItems.findIndex(
-        (item) => item.packOption.id === packOption.id
+        (item) =>
+          item.productId === targetProductId && item.packOption.id === packOption.id
       );
 
       if (existingIndex > -1) {
@@ -199,11 +212,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
 
       const newItem: CartItem = {
-        productId: PRODUCT_CONFIG.id,
-        productName: PRODUCT_CONFIG.name,
+        productId: targetProductId,
+        productName: targetProductName,
         packOption,
         quantity: Math.min(10, quantity),
-        image: PRODUCT_CONFIG.images[0]?.src || "/images/product-jar-hero.jpg",
+        image: targetImage,
       };
       return [...prevItems, newItem];
     });
@@ -211,18 +224,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setIsDrawerOpen(true);
   };
 
-  const removeItem = (packOptionId: string) => {
-    setItems((prev) => prev.filter((item) => item.packOption.id !== packOptionId));
+  const matchesCartItem = (item: CartItem, packOptionId: string, productId?: string) => {
+    if (productId) {
+      return item.productId === productId && item.packOption.id === packOptionId;
+    }
+    return item.packOption.id === packOptionId;
   };
 
-  const updateQuantity = (packOptionId: string, quantity: number) => {
+  const removeItem = (packOptionId: string, productId?: string) => {
+    setItems((prev) => prev.filter((item) => !matchesCartItem(item, packOptionId, productId)));
+  };
+
+  const updateQuantity = (packOptionId: string, quantity: number, productId?: string) => {
     if (quantity <= 0) {
-      removeItem(packOptionId);
+      removeItem(packOptionId, productId);
       return;
     }
     setItems((prev) =>
       prev.map((item) =>
-        item.packOption.id === packOptionId
+        matchesCartItem(item, packOptionId, productId)
           ? { ...item, quantity: Math.min(10, quantity) }
           : item
       )

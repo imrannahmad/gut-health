@@ -8,11 +8,17 @@ export interface CartItem {
   image: string;
 }
 
+export interface CartProductMeta {
+  productId: string;
+  productName: string;
+  image?: string;
+}
+
 export interface CartContextType {
   items: CartItem[];
-  addItem: (packOption: PackOption, quantity?: number) => void;
-  removeItem: (packOptionId: string) => void;
-  updateQuantity: (packOptionId: string, quantity: number) => void;
+  addItem: (packOption: PackOption, quantity?: number, productMeta?: CartProductMeta) => void;
+  removeItem: (packOptionId: string, productId?: string) => void;
+  updateQuantity: (packOptionId: string, quantity: number, productId?: string) => void;
   clearCart: () => void;
   totalItems: number;
   subtotal: number;
