@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -98,12 +99,21 @@ export function AdminShell({ adminSession, children }: AdminShellProps) {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div>
-            <span className="font-bold text-base tracking-wider text-[#FDFBF7]">GUTGLOW</span>
-            <span className="block text-[8px] tracking-widest text-[#E8C5A5] uppercase font-mono leading-none">
+          <Link href="/admin" className="block">
+            <div className="relative h-5 w-20">
+              <Image
+                src="/images/gutglow-logo-white.png"
+                alt="GutGlow"
+                fill
+                sizes="80px"
+                className="object-contain object-left"
+                priority
+              />
+            </div>
+            <span className="block text-[8px] tracking-widest text-[#E8C5A5] uppercase font-mono leading-none mt-1">
               OPS PORTAL
             </span>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -137,14 +147,20 @@ export function AdminShell({ adminSession, children }: AdminShellProps) {
           <div className="relative w-72 max-w-[85vw] bg-[#210D15] text-[#FAF8F5] flex flex-col h-full shadow-2xl z-10 border-r border-[#3D1D28]">
             {/* Drawer Header */}
             <div className="p-4 border-b border-[#3D1D28] flex items-center justify-between">
-              <div>
-                <span className="text-xl tracking-wider font-bold text-[#FDFBF7]">
-                  GUTGLOW
-                </span>
-                <span className="block text-[9px] tracking-widest text-[#E8C5A5] uppercase font-mono mt-0.5">
+              <Link href="/admin" onClick={() => setMobileMenuOpen(false)} className="block">
+                <div className="relative h-7 w-24">
+                  <Image
+                    src="/images/gutglow-logo-white.png"
+                    alt="GutGlow"
+                    fill
+                    sizes="96px"
+                    className="object-contain object-left"
+                  />
+                </div>
+                <span className="block text-[9px] tracking-widest text-[#E8C5A5] uppercase font-mono mt-1">
                   Management Console
                 </span>
-              </div>
+              </Link>
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-1 rounded text-[#C5BDB5] hover:text-[#FFFFFF] hover:bg-[#321721] transition"
@@ -228,10 +244,17 @@ export function AdminShell({ adminSession, children }: AdminShellProps) {
         {/* Brand Header */}
         <div className="p-6 border-b border-[#3D1D28]">
           <Link href="/admin" className="block">
-            <span className="text-2xl tracking-wider font-bold text-[#FDFBF7]">
-              GUTGLOW
-            </span>
-            <span className="block text-[10px] tracking-widest text-[#E8C5A5] uppercase font-mono mt-1">
+            <div className="relative h-8 w-28">
+              <Image
+                src="/images/gutglow-logo-white.png"
+                alt="GutGlow"
+                fill
+                sizes="112px"
+                className="object-contain object-left"
+                priority
+              />
+            </div>
+            <span className="block text-[10px] tracking-widest text-[#E8C5A5] uppercase font-mono mt-1.5">
               Management Portal
             </span>
           </Link>
