@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   Package,
@@ -56,7 +56,6 @@ export function AdminShell({ adminSession, children }: AdminShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const pathname = usePathname();
-  const router = useRouter();
 
   // Refined user profile presentation
   const adminEmail = adminSession.email || 'imrannahmd@gmail.com';
@@ -76,8 +75,7 @@ export function AdminShell({ adminSession, children }: AdminShellProps) {
     } catch (err) {
       console.error('[Admin Logout] Error:', err);
     } finally {
-      router.push('/admin/login');
-      router.refresh();
+      window.location.href = '/admin/login';
     }
   };
 

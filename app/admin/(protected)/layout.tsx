@@ -1,5 +1,6 @@
 import React from 'react';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { verifyAdminSession, ADMIN_COOKIE_NAME } from '@/lib/auth/rbac';
 import { adminDb } from '@/lib/firebase/admin';
 import { AdminShell } from '@/components/admin/AdminShell';
@@ -16,9 +17,8 @@ export default async function AdminLayout({
 
   const adminSession = await verifyAdminSession(sessionCookie);
 
-  // If unauthenticated or invalid session, allow login page to render; otherwise redirect in page
   if (!adminSession) {
-    return <>{children}</>;
+    redirect('/admin/login');
   }
 
   let adminName: string | undefined;
